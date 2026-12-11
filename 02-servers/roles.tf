@@ -51,7 +51,8 @@ resource "aws_iam_role" "ec2_secrets_role" {
 # RESOURCE: aws_iam_policy.secrets_policy
 # ================================================================================
 # Purpose:
-#   - Grants read access to the required Secrets Manager secret.
+#   - Grants read access to the AD admin secret (domain join) and the
+#     jsmith secret (validate.sh's NFS -> SMB round trip).
 # ================================================================================
 resource "aws_iam_policy" "secrets_policy" {
   name        = "secrets-read-${local.iam_id}"
@@ -66,7 +67,8 @@ resource "aws_iam_policy" "secrets_policy" {
         "secretsmanager:DescribeSecret"
       ]
       Resource = [
-        data.aws_secretsmanager_secret.admin_secret.arn
+        data.aws_secretsmanager_secret.admin_secret.arn,
+        data.aws_secretsmanager_secret.jsmith_secret.arn
       ]
     }]
   })

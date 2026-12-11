@@ -3,12 +3,12 @@
 # File: destroy.sh
 #
 # Purpose:
-#   - Performs a controlled teardown of the mini-ad environment.
+#   - Performs a controlled teardown of the ZFS + mini-ad environment.
 #   - Destroys dependent server resources first.
 #   - Deletes AD-related secrets and then destroys the AD stack.
 #
 # Scope:
-#   - Terraform-managed EC2 server instances.
+#   - Terraform-managed EC2 server instances and the ZFS data volumes.
 #   - AWS Secrets Manager secrets for AD users and administrators.
 #   - Terraform-managed Active Directory infrastructure.
 #
@@ -53,23 +53,23 @@ echo "NOTE: Deleting AD-related AWS secrets and parameters..."
  
 # Permanently delete AD user and admin secrets from Secrets Manager.
 aws secretsmanager delete-secret \
-  --secret-id "akumar_ad_credentials_efs" \
+  --secret-id "akumar_ad_credentials_zfs" \
   --force-delete-without-recovery
  
 aws secretsmanager delete-secret \
-  --secret-id "jsmith_ad_credentials_efs" \
+  --secret-id "jsmith_ad_credentials_zfs" \
   --force-delete-without-recovery
  
 aws secretsmanager delete-secret \
-  --secret-id "edavis_ad_credentials_efs" \
+  --secret-id "edavis_ad_credentials_zfs" \
   --force-delete-without-recovery
  
 aws secretsmanager delete-secret \
-  --secret-id "rpatel_ad_credentials_efs" \
+  --secret-id "rpatel_ad_credentials_zfs" \
   --force-delete-without-recovery
  
 aws secretsmanager delete-secret \
-  --secret-id "admin_ad_credentials_efs" \
+  --secret-id "admin_ad_credentials_zfs" \
   --force-delete-without-recovery
  
 # ------------------------------------------------------------------------------

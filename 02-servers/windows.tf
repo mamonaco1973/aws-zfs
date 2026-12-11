@@ -58,12 +58,12 @@ resource "aws_instance" "windows_ad_instance" {
   # ------------------------------------------------------------------------------
   # User Data Bootstrap
   # ------------------------------------------------------------------------------
-  # Configures the instance to authenticate against the AD domain and
-  # connects to supporting infrastructure for management workflows.
+  # Joins the AD domain and maps Z: (data) and H: (home) to the ZFS
+  # server's SMB shares at logon.
   user_data = templatefile("./scripts/userdata.ps1", {
-    admin_secret = "admin_ad_credentials_efs"
+    admin_secret = "admin_ad_credentials_zfs"
     domain_fqdn  = var.dns_zone
-    samba_server = aws_instance.efs_client_instance.private_dns
+    zfs_server   = aws_instance.zfs_server.private_dns
   })
 
   # ------------------------------------------------------------------------------
@@ -76,6 +76,6 @@ resource "aws_instance" "windows_ad_instance" {
   # ------------------------------------------------------------------------------
   # Dependency Ordering
   # ------------------------------------------------------------------------------
-  # Ensures supporting Linux/Samba host exists before this admin host boots.
-  depends_on = [aws_instance.efs_client_instance]
+  # The ZFS server's private DNS name is baked into the drive mappings.
+  depends_on = [aws_instance.zfs_server]
 }

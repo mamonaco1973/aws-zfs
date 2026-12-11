@@ -86,5 +86,5 @@ variable "user_base_dn" {
 variable "vpc_name" {
   description = "Name for the VPC"
   type        = string
-  default     = "efs-vpc"
+  default     = "zfs-vpc"
 }

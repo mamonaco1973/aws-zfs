@@ -65,5 +65,21 @@ variable "netbios" {
 variable "vpc_name" {
   description = "Name for the VPC"
   type        = string
-  default     = "efs-vpc"
+  default     = "zfs-vpc"
+}
+
+# ================================================================================
+# ZFS Inputs
+# ================================================================================
+
+# ------------------------------------------------------------------------------
+# VARIABLE: zfs_disk_size_gb
+# ------------------------------------------------------------------------------
+# Purpose:
+#   - Size of each of the three gp3 volumes in the raidz1 pool.
+# ------------------------------------------------------------------------------
+variable "zfs_disk_size_gb" {
+  description = "Size in GiB of each ZFS data disk (three disks, raidz1)"
+  type        = number
+  default     = 20
 }

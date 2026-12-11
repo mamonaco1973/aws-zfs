@@ -2,74 +2,28 @@
 # FILE: linux.tf
 #
 # Purpose:
-#   - Resolves the latest Canonical Ubuntu 24.04 AMI.
-#   - Provisions an EC2 instance that mounts Amazon EFS.
-#   - Integrates the instance into the Active Directory domain.
+#   - Provisions an Ubuntu 26.04 NFS client for the ZFS file server.
+#   - Joins the instance to the Active Directory domain.
 #
 # Scope:
-#   - AMI discovery via SSM and EC2 metadata.
 #   - Linux EC2 instance provisioning.
-#   - EFS client configuration and AD integration.
+#   - NFSv4 mounts of /home and /data from zfs-server.
+#   - AD integration (realm join + SSSD) for SSH logins.
 #
 # Notes:
-#   - AMI resolution is dynamic and always tracks Canonical’s latest release.
-#   - Instance is intended for lab/demo and EFS validation workflows.
+#   - The Ubuntu 26.04 AMI is resolved in main.tf.
+#   - User data waits for the ZFS server's exports before mounting.
 # ================================================================================
 
 # ================================================================================
-# DATA: Canonical Ubuntu 24.04 AMI (SSM Parameter)
+# RESOURCE: aws_instance.nfs_client
 # ================================================================================
 # Purpose:
-#   - Fetches the current stable Ubuntu 24.04 LTS AMI ID.
-#
-# Notes:
-#   - Parameter is maintained by Canonical.
-#   - Architecture: amd64
-#   - Virtualization: HVM
-#   - Storage: gp3-backed EBS
+#   - Public SSH host for AD users; home directories live on ZFS over NFS.
 # ================================================================================
-data "aws_ssm_parameter" "ubuntu_24_04" {
-  name = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
-}
+resource "aws_instance" "nfs_client" {
 
-# ================================================================================
-# DATA: Canonical Ubuntu 24.04 AMI Object
-# ================================================================================
-# Purpose:
-#   - Resolves the full AMI object from the SSM-provided AMI ID.
-#
-# Notes:
-#   - Owner is restricted to Canonical to prevent untrusted AMI usage.
-#   - most_recent is retained as a safety guard.
-# ================================================================================
-data "aws_ami" "ubuntu_ami" {
-  most_recent = true
-  owners      = ["099720109477"]
-
-  filter {
-    name   = "image-id"
-    values = [data.aws_ssm_parameter.ubuntu_24_04.value]
-  }
-}
-
-# ================================================================================
-# RESOURCE: aws_instance.efs_client_instance
-# ================================================================================
-# Purpose:
-#   - Provisions an Ubuntu 24.04 EC2 instance.
-#   - Mounts Amazon EFS and joins the Active Directory domain.
-# ================================================================================
-resource "aws_instance" "efs_client_instance" {
-
-  # ------------------------------------------------------------------------------
-  # Amazon Machine Image
-  # ------------------------------------------------------------------------------
-  ami = data.aws_ami.ubuntu_ami.id
-
-  # ------------------------------------------------------------------------------
-  # Instance Sizing
-  # ------------------------------------------------------------------------------
-  # Selected to balance cost and performance for EFS and AD testing.
+  ami           = data.aws_ami.ubuntu_ami.id
   instance_type = "t3.medium"
 
   # ------------------------------------------------------------------------------
@@ -92,33 +46,14 @@ resource "aws_instance" "efs_client_instance" {
   # ------------------------------------------------------------------------------
   # User Data Bootstrap
   # ------------------------------------------------------------------------------
-  # Performs initial configuration on first boot:
-  #   - Mounts the EFS file system.
-  #   - Joins the AD domain.
-  #   - Applies group ownership and permissions.
-  user_data = templatefile("./scripts/userdata.sh", {
-    admin_secret   = "admin_ad_credentials_efs"
-    domain_fqdn    = var.dns_zone
-    efs_mnt_server = aws_efs_mount_target.efs_mnt_1.dns_name
-    netbios        = var.netbios
-    realm          = var.realm
-    force_group    = "mcloud-users"
+  # Joins AD, waits for the ZFS server, then mounts /home and /data over NFSv4.
+  user_data = templatefile("./scripts/nfs-client.sh", {
+    admin_secret = "admin_ad_credentials_zfs"
+    domain_fqdn  = var.dns_zone
+    zfs_server   = aws_instance.zfs_server.private_dns
   })
 
-  # ------------------------------------------------------------------------------
-  # Tags
-  # ------------------------------------------------------------------------------
   tags = {
-    Name = "efs-client-gateway"
+    Name = "nfs-client"
   }
-
-  # ------------------------------------------------------------------------------
-  # Dependency Ordering
-  # ------------------------------------------------------------------------------
-  # Ensures EFS and mount targets are available before instance bootstrap.
-  depends_on = [
-    aws_efs_file_system.efs,
-    aws_efs_mount_target.efs_mnt_1,
-    aws_efs_mount_target.efs_mnt_2
-  ]
 }

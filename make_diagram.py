@@ -6,8 +6,8 @@ from inline SVG, so a `prefers-color-scheme` media query inside the document is
 silently dropped. The README pairs them with <picture>, which GitHub honours.
 
 A README diagram is studied, not narrated, so it is COMPLETE rather than
-minimal: the NAT gateway, the secret store, both EFS mounts, the Samba hop to
-Windows and the domain membership of both hosts are all on it.
+minimal: the NAT gateway, the secret store, the NFS and SMB paths into the ZFS
+server and the domain membership of all three hosts are all on it.
 
 Run:  python3 make_diagram.py
 """
@@ -23,7 +23,7 @@ NW, NH = 420, 110                          # node width, height
 GUTTER = 140                               # between columns: room for a label
 MARGIN = 40
 COL = [MARGIN + i * (NW + GUTTER) for i in range(3)]
-ROW = [40, 240, 440]
+ROW = [40, 240, 480]
 BOTTOM = 70                                # room for the Windows domain line
 W = MARGIN * 2 + NW * 3 + GUTTER * 2
 H = ROW[2] + NH + BOTTOM
@@ -100,67 +100,77 @@ def gutter_y(r):
 # ------------------------------------------------------------------------------
 # Layout
 # ------------------------------------------------------------------------------
-# The Linux gateway is the hub (amber, the subject of the project): it is the
-# only host that mounts EFS, and it re-shares that mount to Windows over SMB.
-# EFS sits to its left, Windows to its right, clients come in from above, and
-# the domain controller anchors the bottom row with the NAT gateway and the
-# secret store either side of it.
+# The ZFS server is the hub (amber, the subject of the project): Linux reaches
+# it over NFS from the left, Windows over SMB from the right, and clients come
+# in from above. The domain controller anchors the bottom row with the NAT
+# gateway and the secret store either side of it. Below the hosts run two
+# lanes: purple for domain membership, green for the join password.
 #
 # id: (x, y, colour key, icon, title, subtitle)
 NODES.update({
     "client":   (COL[1], ROW[0], "navy", "globe", "SSH / RDP client",
                  "from the internet, AD credentials"),
-    "efs":      (COL[0], ROW[1], "store", "database", "Amazon EFS",
-                 "mcloud-efs, encrypted, 2 mount targets"),
-    "linux":    (COL[1], ROW[1], "amber", "terminal", "EFS Client Gateway",
-                 "Ubuntu 24.04, Samba, public subnet"),
+    "linux":    (COL[0], ROW[1], "blue", "terminal", "NFS Client",
+                 "Ubuntu 26.04, /home + /data, public"),
+    "zfs":      (COL[1], ROW[1], "amber", "database", "ZFS File Server",
+                 "raidz1 3x gp3, NFS + SMB, private"),
     "windows":  (COL[2], ROW[1], "blue", "monitor", "Windows Server 2022",
-                 "windows-ad-admin, RSAT, public subnet"),
+                 "Z: data, H: home, RSAT, public"),
     "nat":      (COL[0], ROW[2], "navy", "network", "NAT Gateway",
-                 "outbound for the private DC subnet"),
+                 "outbound for the private subnet"),
     "dc":       (COL[1], ROW[2], "purple", "users", "mini-AD (Samba DC)",
                  "users, groups, Kerberos, DNS"),
     "secrets":  (COL[2], ROW[2], "store", "key", "Secrets Manager",
                  "AD admin + user passwords"),
 })
 
-cli, efs, lx, win = _r("client"), _r("efs"), _r("linux"), _r("windows")
+cli, lx, zfs, win = _r("client"), _r("linux"), _r("zfs"), _r("windows")
 nat, dc, sec = _r("nat"), _r("dc"), _r("secrets")
-FAN = 60                      # offset of the secret-store lines from centre
+FAN = 60                      # offset of the lane lines from a box's centre
+Y_AD = ROW[1] + NH + 35       # purple lane: domain membership
+Y_SEC = ROW[1] + NH + 95      # green lane: join password
 OUT = win[2] + 20             # Windows' domain line runs down the right margin
 LOW = H - BOTTOM / 2          # ...and back along the bottom, under the DC row
 
 # id: (path, colour key, label, label_x, label_y, anchor)
 EDGES = {
-    "e_ssh":    (f"M{cli[4]},{cli[3]} V{lx[1] - 5}", "line",
-                 "SSH :22", cli[4] + 14, gutter_y(0) + 6, "start"),
+    "e_ssh":    (f"M{cli[0]},{cli[5]} H{lx[4]} V{lx[1] - 5}", "line",
+                 "SSH :22", gutter_x(0), cli[5] - 12, "middle"),
     "e_rdp":    (f"M{cli[2]},{cli[5]} H{win[4]} V{win[1] - 5}", "line",
                  "RDP :3389", gutter_x(1), cli[5] - 12, "middle"),
-    "e_nfs":    (f"M{lx[0]},{lx[5]} H{efs[2] + 5}", "store",
-                 "NFS :2049 (TLS)", gutter_x(0), lx[5] - 12, "middle"),
-    "e_smb":    (f"M{win[0]},{win[5]} H{lx[2] + 5}", "local",
-                 "SMB: Z: is /efs", gutter_x(1), win[5] - 12, "middle"),
-    "e_sssd":   (f"M{lx[4]},{lx[3]} V{dc[1] - 5}", "purple",
-                 "SSSD + winbind", lx[4] - 14, gutter_y(1) + 6, "end"),
-    "e_sec":    (f"M{lx[4] + FAN},{lx[3]} V{gutter_y(1) + 18} "
-                 f"H{sec[4] - FAN} V{sec[1] - 5}", "store",
-                 "join password", gutter_x(1), gutter_y(1) + 8, "middle"),
-    "e_winsec": (f"M{win[4] + FAN},{win[3]} V{sec[1] - 5}", "store",
-                 "join password", win[4] + FAN + 14, gutter_y(1) + 6, "start"),
+    "e_nfs":    (f"M{lx[2]},{lx[5]} H{zfs[0] - 5}", "local",
+                 "NFSv4 :2049", gutter_x(0), lx[5] - 12, "middle"),
+    "e_smb":    (f"M{win[0]},{win[5]} H{zfs[2] + 5}", "local",
+                 "SMB :445", gutter_x(1), win[5] - 12, "middle"),
+    "e_zfsad":  (f"M{zfs[4]},{zfs[3]} V{dc[1] - 5}", "purple",
+                 "SSSD + winbind", zfs[4] - 14, (Y_AD + Y_SEC) / 2 + 6, "end"),
+    "e_lxad":   (f"M{lx[4] - FAN},{lx[3]} V{Y_AD} H{dc[0] + 40} "
+                 f"V{dc[1] - 5}", "purple",
+                 "domain member", gutter_x(0), Y_AD - 10, "middle"),
     "e_winad":  (f"M{win[2]},{win[5] + 30} H{OUT} V{LOW} H{dc[4]} "
                  f"V{dc[3] + 5}", "purple",
                  "domain member", sec[4], LOW - 10, "middle"),
+    "e_lxsec":  (f"M{lx[4] + FAN},{lx[3]} V{Y_SEC} H{sec[4] - FAN} "
+                 f"V{sec[1] - 5}", "store",
+                 "join password", lx[4] + FAN + 14, Y_SEC - 10, "start"),
+    "e_zfssec": (f"M{zfs[4] + FAN},{zfs[3]} V{Y_SEC} H{sec[4] - FAN} "
+                 f"V{sec[1] - 5}", "store",
+                 "", 0, 0, "start"),
+    "e_winsec": (f"M{win[4]},{win[3]} V{sec[1] - 5}", "store",
+                 "join password", win[4] + 14, Y_AD + 6, "start"),
     "e_nat":    (f"M{dc[0]},{dc[5]} H{nat[2] + 5}", "navy",
                  "outbound", gutter_x(0), dc[5] - 12, "middle"),
 }
 
-ALT = ("An SSH client reaches the EFS client gateway, an Ubuntu 24.04 host in "
-       "the public subnet, and an RDP client reaches a Windows Server 2022 admin "
-       "host beside it. The gateway mounts Amazon EFS over NFS with TLS, for "
-       "/home and a shared /efs area, and re-shares /efs over SMB to the Windows "
-       "host as drive Z:. Both hosts read the AD join password from Secrets "
-       "Manager and join the mini-AD domain controller, which sits in a private "
-       "subnet and reaches the internet through a NAT gateway.")
+ALT = ("An SSH client reaches the NFS client, an Ubuntu 26.04 host in the "
+       "public subnet, and an RDP client reaches a Windows Server 2022 admin "
+       "host. Both use the ZFS file server, an Ubuntu 26.04 host in the private "
+       "subnet with a raidz1 pool of three gp3 EBS volumes: the Linux client "
+       "mounts /home and /data over NFSv4, and Windows maps the same data as "
+       "drive Z: and the user's home as H: over SMB. All three hosts read the "
+       "AD join password from Secrets Manager and join the mini-AD domain "
+       "controller, which shares the private subnet and reaches the internet "
+       "through a NAT gateway.")
 
 # ------------------------------------------------------------------------------
 # Rendering

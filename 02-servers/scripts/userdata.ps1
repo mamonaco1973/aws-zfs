@@ -54,11 +54,14 @@ try {
         }
     }
 
-    Write-Output "Creating persistent drive mapping (Z:)"
+    Write-Output "Creating drive mappings (Z: data, H: home) on the ZFS server"
     $startup   = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp"
     $batchFile = Join-Path $startup "map_drives.bat"
-    $command   = "net use Z: \\${samba_server}\efs /persistent:yes"
-    Set-Content -Path $batchFile -Value $command -Encoding ASCII
+    $commands  = @(
+        "net use Z: \\${zfs_server}\data /persistent:yes",
+        "net use H: \\${zfs_server}\%USERNAME% /persistent:yes"
+    )
+    Set-Content -Path $batchFile -Value $commands -Encoding ASCII
     Write-Output "Drive mapping script created"
 
     Write-Output "Rebooting to finalize domain join"

@@ -57,8 +57,8 @@ resource "random_password" "admin_password" {
 # Secrets Manager secret for AD Administrator credentials
 # ------------------------------------------------------------------------------
 resource "aws_secretsmanager_secret" "admin_secret" {
-  name        = "admin_ad_credentials_efs"
-  description = "AD Administrator Credentials (EFS)"
+  name        = "admin_ad_credentials_zfs"
+  description = "AD Administrator Credentials (ZFS)"
 
   lifecycle {
     prevent_destroy = false
@@ -93,8 +93,8 @@ resource "random_password" "jsmith_password" {
 }
 
 resource "aws_secretsmanager_secret" "jsmith_secret" {
-  name        = "jsmith_ad_credentials_efs"
-  description = "John Smith AD Credentials (EFS)"
+  name        = "jsmith_ad_credentials_zfs"
+  description = "John Smith AD Credentials (ZFS)"
 
   lifecycle {
     prevent_destroy = false
@@ -122,8 +122,8 @@ resource "random_password" "edavis_password" {
 }
 
 resource "aws_secretsmanager_secret" "edavis_secret" {
-  name        = "edavis_ad_credentials_efs"
-  description = "Emily Davis AD Credentials (EFS)"
+  name        = "edavis_ad_credentials_zfs"
+  description = "Emily Davis AD Credentials (ZFS)"
 
   lifecycle {
     prevent_destroy = false
@@ -151,8 +151,8 @@ resource "random_password" "rpatel_password" {
 }
 
 resource "aws_secretsmanager_secret" "rpatel_secret" {
-  name        = "rpatel_ad_credentials_efs"
-  description = "Raj Patel AD Credentials (EFS)"
+  name        = "rpatel_ad_credentials_zfs"
+  description = "Raj Patel AD Credentials (ZFS)"
 
   lifecycle {
     prevent_destroy = false
@@ -180,8 +180,8 @@ resource "random_password" "akumar_password" {
 }
 
 resource "aws_secretsmanager_secret" "akumar_secret" {
-  name        = "akumar_ad_credentials_efs"
-  description = "Amit Kumar AD Credentials (EFS)"
+  name        = "akumar_ad_credentials_zfs"
+  description = "Amit Kumar AD Credentials (ZFS)"
 
   lifecycle {
     prevent_destroy = false
